@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+*.log
+config.json
+probe_result.json
+screenshot_raw.bmp
+*.exe
+.elevate_try
+uninstall.bat
