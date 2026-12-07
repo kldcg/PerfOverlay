@@ -655,7 +655,8 @@ class Overlay:
         base1 = int(self.row_h * 0.78)
         self._make_cell(pad, base1, "CPU", "cpu")
         self._make_cell(pad + self.gpu_off, base1, "GPU", "gpu")
-        self._make_cell(pad, base1 + self.row_h, "RAM", "ram")
+        self._make_cell(pad, base1 + self.row_h, "FPS", "fps")
+        self._make_cell(pad + self.gpu_off, base1 + self.row_h, "RAM", "ram")
 
     def _rebuild(self):
         self.cv.configure(width=self.w, height=self.h)
@@ -847,9 +848,9 @@ class Overlay:
             pass
 
     # ---------- 刷新 ----------
-    def _set_row(self, key, pct, right_text=""):
+    def _set_row(self, key, pct, right_text="", suffix="%"):
         row = self.rows[key]
-        txt = f"{pct:.0f}%" if pct is not None else "--"
+        txt = f"{pct:.0f}{suffix}" if pct is not None else "--"
         self.cv.itemconfigure(row["val"], text=txt)
         if right_text:
             w = self.f_value.measure(txt)
@@ -894,7 +895,8 @@ class Overlay:
         self._set_row("gpu", d["gpu"],
                       f'{d["gpu_t"]}°' if d["gpu_t"] is not None else "")
         f = self.fps.current()
-        self._set_row("ram", d["ram"], ("%.0f fps" % f) if f else "-- fps")
+        self._set_row("fps", f, "", suffix="")
+        self._set_row("ram", d["ram"])
         self._tick_n += 1
         if self._tick_n % 4 == 0:
             self._check_bg()

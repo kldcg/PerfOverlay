@@ -10,10 +10,10 @@
 
 ```
 CPU  6%      GPU  8%   44°
-RAM  55%    144 fps
+FPS  144     RAM  55%
 ```
 
-That's it. Three numbers floating on your desktop. The window is fully transparent — only the text is rendered. Text colour switches between black and white automatically depending on what's behind it.
+That's it. A handful of numbers floating on your desktop. The window is fully transparent — only the text is rendered. Text colour switches between black and white automatically depending on what's behind it.
 
 ## Features
 
