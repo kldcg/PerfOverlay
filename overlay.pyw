@@ -6,6 +6,7 @@
 CPU 温度来自 ACPI 热区（需要管理员权限），拿不到就显示 --
 GPU 数据直连 nvml.dll，不走 nvidia-smi 子进程
 """
+import collections
 import ctypes
 import ctypes.wintypes as wt
 import json
@@ -449,6 +450,114 @@ def screen_brightness(x, y, w, h):
         return -1
 
 
+def foreground_pid():
+    try:
+        u = ctypes.windll.user32
+        h = u.GetForegroundWindow()
+        if not h:
+            return 0
+        pid = wt.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        return pid.value
+    except Exception:
+        return 0
+
+
+def presentmon_path():
+    if getattr(sys, "frozen", False):
+        return os.path.join(getattr(sys, "_MEIPASS", APP_DIR), "PresentMon.exe")
+    return os.path.join(APP_DIR, "PresentMon.exe")
+
+
+class FpsSampler:
+    """用 PresentMon 的 ETW 会话读 Present 间隔，换算成前台进程的帧率"""
+
+    def __init__(self):
+        self.err = ""
+        self.samples = {}
+        self._stop = threading.Event()
+        self._proc = None
+        self._lock = threading.Lock()
+
+    def start(self):
+        p = presentmon_path()
+        if not os.path.exists(p):
+            self.err = "缺少 PresentMon.exe"
+            log("FPS: " + self.err)
+            return
+        threading.Thread(target=self._loop, daemon=True).start()
+        log("FPS 采集已启动")
+
+    def stop(self):
+        self._stop.set()
+        try:
+            if self._proc:
+                self._proc.terminate()
+        except Exception:
+            pass
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                self._run_once()
+            except Exception as e:
+                self.err = repr(e)[:140]
+                log("FPS 采集异常: " + self.err)
+                time.sleep(5)
+
+    def _run_once(self):
+        cmd = [presentmon_path(), "-output_stdout", "-no_top",
+               "-session_name", "PerfOverlay", "-stop_existing_session"]
+        self._proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NO_WINDOW, text=True,
+            encoding="utf-8", errors="ignore", bufsize=1)
+        ip = im = None
+        for line in self._proc.stdout:
+            if self._stop.is_set():
+                break
+            line = line.strip()
+            if not line:
+                continue
+            parts = line.split(",")
+            if ip is None:
+                try:
+                    ip = parts.index("ProcessID")
+                    im = parts.index("msBetweenPresents")
+                except ValueError:
+                    ip = None
+                continue
+            if len(parts) <= im:
+                continue
+            try:
+                pid = int(parts[ip])
+                ms = float(parts[im])
+            except (ValueError, IndexError):
+                continue
+            if ms <= 0.05 or ms > 2000:
+                continue
+            with self._lock:
+                d = self.samples.get(pid)
+                if d is None:
+                    d = collections.deque(maxlen=32)
+                    self.samples[pid] = d
+                d.append(ms)
+                if len(self.samples) > 60:
+                    self.samples.clear()
+                    self.samples[pid] = d
+
+    def current(self):
+        pid = foreground_pid()
+        if not pid:
+            return None
+        with self._lock:
+            d = self.samples.get(pid)
+            if not d or len(d) < 4:
+                return None
+            avg = sum(d) / len(d)
+        return 1000.0 / avg if avg > 0 else None
+
+
 # ---------- 界面 ----------
 class Overlay:
     SIZES = (16, 18, 21)          # 小 / 中 / 大
@@ -494,6 +603,9 @@ class Overlay:
         self.hw = Hardware()
         self.sampler = Sampler(self.hw)
         self.sampler.start()
+
+        self.fps = FpsSampler()
+        self.fps.start()
 
         self._ctx = self._build_menu()
         self._start_tray()
@@ -625,6 +737,10 @@ class Overlay:
             pass
         try:
             self.sampler._stop.set()
+        except Exception:
+            pass
+        try:
+            self.fps.stop()
         except Exception:
             pass
         self.root.destroy()
@@ -777,7 +893,8 @@ class Overlay:
         self._set_row("cpu", d["cpu"])
         self._set_row("gpu", d["gpu"],
                       f'{d["gpu_t"]}°' if d["gpu_t"] is not None else "")
-        self._set_row("ram", d["ram"])
+        f = self.fps.current()
+        self._set_row("ram", d["ram"], ("%.0f fps" % f) if f else "-- fps")
         self._tick_n += 1
         if self._tick_n % 4 == 0:
             self._check_bg()

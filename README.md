@@ -10,7 +10,7 @@
 
 ```
 CPU  6%      GPU  8%   44°
-RAM  55%
+RAM  55%    144 fps
 ```
 
 That's it. Three numbers floating on your desktop. The window is fully transparent — only the text is rendered. Text colour switches between black and white automatically depending on what's behind it.
@@ -22,8 +22,9 @@ That's it. Three numbers floating on your desktop. The window is fully transpare
 - **GPU via NVML** — reads `nvml.dll` directly, no `nvidia-smi` subprocess spawning
 - **Zero runtime dependencies** — ships as a single self-contained `.exe`
 - **Silent autostart** — registers a scheduled task so it launches at logon with admin rights and *no UAC prompt*
+- **FPS counter** — reads DXGI Present events through an embedded PresentMon (ETW), following whichever window has focus
 - **Tray configurable** — font size, weight, colour mode, screen corner, show/hide
-- ~0.5% CPU usage at idle
+- ~1% CPU with FPS capture running
 
 ## Install
 
@@ -57,6 +58,7 @@ A few things worth noting if you're reading the source:
 ## Known limitations
 
 - **CPU temperature rarely works out of the box.** It relies on LibreHardwareMonitor's Ring0 driver. If Windows **Memory Integrity** (HVCI) is enabled — which it is by default on Windows 11 — the driver is blocked from loading and every sensor reads `None`. The code falls back to the ACPI thermal zone, but on most laptops that reports chassis temperature, not CPU core temperature (it doesn't move under load). Turn off *Windows Security → Device security → Core isolation → Memory integrity* and reboot to get real readings. The fallback chain is LHM → ACPI → PowerShell/WMI.
+- **FPS only works for apps that present through DXGI** — games, most video players, browsers. Electron apps and other composited UIs never emit Present events and will show `-- fps`.
 - **NVIDIA only** for GPU readings. AMD/Intel GPUs aren't implemented (would need ADL / IGCL).
 - Developed and tested on Windows 11 24H2, 2560×1600 @150% scaling, Core Ultra 7 251HX + RTX 5060 Laptop. Other DPI settings should work but haven't been verified.
 

@@ -10,7 +10,7 @@
 
 ```
 CPU  6%      GPU  8%   44°
-RAM  55%
+RAM  55%    144 fps
 ```
 
 背景完全透明，只渲染文字。字色会根据背后的画面自动在黑色和白色之间切换。
@@ -22,8 +22,9 @@ RAM  55%
 - **GPU 走 NVML** —— 直接读 `nvml.dll`，不起 `nvidia-smi` 子进程
 - **零运行时依赖** —— 打包成单个 exe，不需要装 Python
 - **静默开机自启** —— 注册计划任务，登录时以管理员权限启动，**不弹 UAC**
+- **帧率显示** —— 内嵌 PresentMon，通过 ETW 抓 DXGI Present 事件，自动跟随当前前台窗口
 - **托盘可配置** —— 字号、字重、颜色模式、屏幕四角、显示/隐藏
-- 空闲时约 0.5% CPU 占用
+- 开帧率采集时约 1% CPU 占用
 
 ## 安装
 
@@ -57,6 +58,7 @@ RAM  55%
 ## 已知限制
 
 - **CPU 温度默认基本读不到。** 它依赖 LibreHardwareMonitor 的 Ring0 驱动。Windows 11 默认开启「内存完整性」（HVCI），该驱动会被拦下，所有传感器读数都是 `None`。程序会退回到 ACPI 热区，但绝大多数笔记本的 ACPI 给的是机身温度而不是核心温度（压负载时纹丝不动）。关掉 *Windows 安全中心 → 设备安全性 → 内核隔离 → 内存完整性* 并重启，就能读到真实核心温度。优先级是 LHM → ACPI → PowerShell/WMI。
+- **帧率只对走 DXGI Present 的程序有效** —— 游戏、大多数播放器、浏览器。Electron 应用和其他合成型界面不产生 Present 事件，会显示 `-- fps`。
 - **GPU 只支持 NVIDIA。** AMD / Intel 没做（需要 ADL / IGCL）。
 - 开发和验证环境：Windows 11 24H2、2560×1600 @150% 缩放、Core Ultra 7 251HX + RTX 5060 Laptop。其他 DPI 应该也能用但没实测。
 

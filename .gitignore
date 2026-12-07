@@ -8,5 +8,6 @@ config.json
 probe_result.json
 screenshot_raw.bmp
 *.exe
+!PresentMon.exe
 .elevate_try
 uninstall.bat
