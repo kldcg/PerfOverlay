@@ -71,6 +71,11 @@ def do_install(progress, done, target):
         src = os.path.join(base_dir(), "PerfOverlay.exe")
         dst = os.path.join(target, "PerfOverlay.exe")
         shutil.copy2(src, dst)
+        # onedir 打包：依赖全在 _internal 里，必须整个目录一起搬
+        src_int = os.path.join(base_dir(), "_internal")
+        if os.path.isdir(src_int):
+            shutil.copytree(src_int, os.path.join(target, "_internal"),
+                            dirs_exist_ok=True)
         ico = os.path.join(base_dir(), "icon.ico")
         if os.path.exists(ico):
             shutil.copy2(ico, os.path.join(target, "icon.ico"))

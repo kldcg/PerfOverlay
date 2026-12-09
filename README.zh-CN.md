@@ -20,7 +20,7 @@ FPS  144     RAM  55%
 - **真·透明** —— 窗口用色键抠掉，只剩字形
 - **字色自动反色** —— 每 2 秒采样一次背后的屏幕亮度，浅色背景用黑字、深色用白字，带滞后避免临界值抖动
 - **GPU 走 NVML** —— 直接读 `nvml.dll`，不起 `nvidia-smi` 子进程
-- **零运行时依赖** —— 打包成单个 exe，不需要装 Python
+- **零运行时依赖** —— 自带 Python 运行时，不需要装 Python
 - **静默开机自启** —— 注册计划任务，登录时以管理员权限启动，**不弹 UAC**
 - **帧率显示** —— 内嵌 PresentMon，通过 ETW 抓 DXGI Present 事件，自动跟随当前前台窗口
 - **托盘可配置** —— 字号、字重、颜色模式、屏幕四角、显示/隐藏
@@ -67,17 +67,16 @@ FPS  144     RAM  55%
 ```bash
 pip install pyinstaller psutil pythonnet pystray pillow
 
-python -m PyInstaller --onefile --windowed --name PerfOverlay ^
-  --icon icon.ico ^
-  --hidden-import clr --hidden-import pythonnet --hidden-import pystray._win32 ^
-  --collect-submodules clr_loader ^
-  --add-data "lib;lib" --add-data "icon.ico;." ^
-  overlay.pyw
+python -m PyInstaller --noconfirm PerfOverlay.spec
 ```
+
+产物在 `dist/PerfOverlay/`。部署要**整个目录一起搬** —— `PerfOverlay.exe` 和 `_internal/` 必须放在同一层。
+
+**故意用 onedir 而不是 onefile。** onefile 每次启动要把 36MB 解压到 `%TEMP%\_MEIxxxx`，关机时 bootloader 那个隐藏窗口得删掉这个目录，而 `PresentMon` 还占着里面的文件 —— 于是每次关机 Windows 都要卡在「正在关闭 1 个应用… PyInstaller Onefile Hidden Window」上几秒。onedir 没有解压这回事，关机干净利落。
 
 `lib/` 目录里是 LibreHardwareMonitorLib 及其 .NET Framework 依赖，CPU 温度那条路要用。
 
-重新打包安装器的话，把 `overlay.pyw` 换成 `setup.pyw`，并加上 `--name PerfOverlaySetup --add-data "PerfOverlay.exe;."`。
+重新打包安装器的话，用 `setup.pyw`（这里用 onefile 没问题，它只跑一次）加 `--name PerfOverlaySetup --add-data "PerfOverlay.exe;." --add-data "_internal;_internal"`。
 
 ## 许可证
 

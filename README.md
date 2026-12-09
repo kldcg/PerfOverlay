@@ -67,17 +67,16 @@ A few things worth noting if you're reading the source:
 ```bash
 pip install pyinstaller psutil pythonnet pystray pillow
 
-python -m PyInstaller --onefile --windowed --name PerfOverlay ^
-  --icon icon.ico ^
-  --hidden-import clr --hidden-import pythonnet --hidden-import pystray._win32 ^
-  --collect-submodules clr_loader ^
-  --add-data "lib;lib" --add-data "icon.ico;." ^
-  overlay.pyw
+python -m PyInstaller --noconfirm PerfOverlay.spec
 ```
+
+The output goes to `dist/PerfOverlay/`. Deploy the **whole folder** — `PerfOverlay.exe` and `_internal/` must sit side by side.
+
+The build is **onedir on purpose.** A onefile build unpacks ~36 MB into `%TEMP%\_MEIxxxx` on every launch, and at shutdown the bootloader's hidden window has to delete that folder while `PresentMon` still holds files open — so Windows sits on "closing 1 app… PyInstaller Onefile Hidden Window" for a few seconds every single time. onedir has nothing to unpack, so shutdown is clean.
 
 The `lib/` folder holds LibreHardwareMonitorLib plus its .NET Framework dependencies — needed for the CPU temperature path.
 
-To rebuild the installer, swap `overlay.pyw` for `setup.pyw` and add `--name PerfOverlaySetup --add-data "PerfOverlay.exe;."`.
+To rebuild the installer, build `setup.pyw` (onefile is fine here — it's a one-shot process) with `--name PerfOverlaySetup --add-data "PerfOverlay.exe;." --add-data "_internal;_internal"`.
 
 ## License
 
